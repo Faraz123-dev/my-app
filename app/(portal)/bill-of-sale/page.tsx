@@ -17,11 +17,21 @@ type BOS = {
   price: number; tax_rate: number; tax_amount: number; total: number
   deposit: number; sale_date: string | null; notes: string | null; invoice_number: string | null
   is_financed?: boolean; deposit_valid_days?: number | null
+  tax_exempt?: boolean; tax_exempt_note?: string | null
 }
 
 const IS: React.CSSProperties = { background: 'var(--input-bg)', border: '1px solid var(--input-border)', borderRadius: 8, padding: '10px 14px', color: 'var(--text)', fontSize: 14, outline: 'none', width: '100%', boxSizing: 'border-box', fontFamily: 'system-ui,sans-serif' }
 const LS: React.CSSProperties = { fontSize: 13, color: 'var(--text2)', marginBottom: 6, display: 'block', fontWeight: 500 }
 const TD: React.CSSProperties = { padding: '12px 14px', color: 'var(--text)', whiteSpace: 'nowrap', fontSize: 15 }
+
+// Default reason printed on tax-exempt agreements (editable per sale)
+const DEFAULT_EXEMPT_NOTE = 'Export sale — vehicle to be exported outside Canada'
+
+// Text printed under the "Tax Exempt Sale" box
+function exemptStatement(bos: BOS): string {
+  const reason = (bos.tax_exempt_note || DEFAULT_EXEMPT_NOTE).trim().replace(/\.$/, '')
+  return `HST has not been charged on this sale. Reason for exemption: ${reason}. The Buyer is responsible for any sales, use, excise or import taxes, duties and fees payable in the destination jurisdiction, and agrees to reimburse the Seller for any HST later assessed should this exemption not apply.`
+}
 
 const emptyForm = {
   truck_id: '',
@@ -35,6 +45,8 @@ const emptyForm = {
   is_parts_truck: false,
   is_financed: false,
   deposit_valid_days: '5',
+  tax_exempt: false,
+  tax_exempt_note: DEFAULT_EXEMPT_NOTE,
 }
 
 type FormType = typeof emptyForm
@@ -74,6 +86,7 @@ function bosHTML(bos: BOS): string {
   }
   const formattedPhone = bos.buyer_phone ? bos.buyer_phone.replace(/\D/g, '').replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3') || bos.buyer_phone : '___________________________'
   const logoAbs = typeof window !== 'undefined' ? `${window.location.origin}${LOGO_SRC}` : LOGO_SRC
+  const hstLabel = bos.tax_exempt ? 'HST (Exempt)' : `HST (${bos.tax_rate}%)`
 
   return `<!DOCTYPE html>
 <html>
@@ -104,6 +117,9 @@ function bosHTML(bos: BOS): string {
   .pay-table .grand td { border: 2px solid #000; font-weight: 900; font-size: 16px; }
   .divider { border: none; border-top: 1px solid #000; margin: 12px 0; }
   .disclaimer-box { border: 2px solid #000; text-align: center; font-weight: 900; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; padding: 12px; margin-bottom: 8px; }
+  .exempt-box { border: 2px solid #000; padding: 10px 14px; margin-bottom: 8px; }
+  .exempt-title { text-align: center; font-weight: 900; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+  .exempt-text { font-size: 12px; line-height: 1.6; text-align: center; }
   .validity-box { border: 1px dashed #000; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 6px; margin-bottom: 14px; color: #000; }
   .legal-box { border-left: 3px solid #000; padding: 10px 14px; font-size: 13px; line-height: 1.8; color: #000; margin-bottom: 14px; }
   .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; padding-top: 14px; border-top: 1px solid #000; margin-top: 40px; }
@@ -165,7 +181,7 @@ function bosHTML(bos: BOS): string {
       <div class="section-title">Payment Summary</div>
       <table class="pay-table">
         <tr><td class="lbl">Sale Price</td><td class="amt">$${bos.price.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td></tr>
-        <tr><td class="lbl">HST (${bos.tax_rate}%)</td><td class="amt">$${bos.tax_amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td></tr>
+        <tr><td class="lbl">${hstLabel}</td><td class="amt">$${bos.tax_amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td></tr>
         <tr class="subtotal"><td class="lbl">Total</td><td class="amt">$${bos.total.toLocaleString('en-CA', { minimumFractionDigits: 2 })} CAD</td></tr>
         ${deposit > 0 ? `
         <tr class="deposit-row"><td class="lbl">Nonrefundable Deposit Paid</td><td class="amt">&minus; $${deposit.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td></tr>
@@ -180,6 +196,7 @@ function bosHTML(bos: BOS): string {
   <hr class="divider" />
 
   <div class="disclaimer-box">${(bos as any).sold_with_safety ? 'SOLD WITH SAFETY' : 'Sold As-Is Where-Is &mdash; No Guarantee &mdash; No Warranty'}</div>
+  ${bos.tax_exempt ? `<div class="exempt-box"><div class="exempt-title">Tax Exempt Sale &mdash; No HST Charged</div><div class="exempt-text">${exemptStatement(bos)}</div></div>` : ''}
   ${validTillStr ? `<div class="validity-box">&#9432;&nbsp; This Sales Agreement is Valid until &nbsp;${validTillStr}&nbsp; (${validDaysLabel} business day${validDaysLabel === 1 ? '' : 's'})</div>` : ''}
 
   <div class="legal-box">
@@ -242,6 +259,8 @@ function BOSForm({ trucks, customers, onSave, onCancel, onCustomerCreated, initi
     is_parts_truck: (initial as any).is_parts_truck || false,
     is_financed: (initial as any).is_financed || false,
     deposit_valid_days: initial.deposit_valid_days != null ? String(initial.deposit_valid_days) : '5',
+    tax_exempt: initial.tax_exempt || false,
+    tax_exempt_note: initial.tax_exempt_note || DEFAULT_EXEMPT_NOTE,
   } : { ...emptyForm })
   const [saving, setSaving] = useState(false)
   const [showAddCustomer, setShowAddCustomer] = useState(false)
@@ -266,7 +285,7 @@ function BOSForm({ trucks, customers, onSave, onCancel, onCustomerCreated, initi
   }
 
   const price = parseFloat(form.price) || 0
-  const taxRate = parseFloat(form.tax_rate) || 0
+  const taxRate = form.tax_exempt ? 0 : (parseFloat(form.tax_rate) || 0)
   const deposit = parseFloat(form.deposit) || 0
   const taxAmount = price * (taxRate / 100)
   const total = price + taxAmount
@@ -304,6 +323,8 @@ function BOSForm({ trucks, customers, onSave, onCancel, onCustomerCreated, initi
       is_parts_truck: form.is_parts_truck || false,
       is_financed: form.is_financed || false,
       deposit_valid_days: parseInt(form.deposit_valid_days) || 5,
+      tax_exempt: form.tax_exempt || false,
+      tax_exempt_note: form.tax_exempt ? (form.tax_exempt_note.trim() || DEFAULT_EXEMPT_NOTE) : null,
     })
     setSaving(false)
   }
@@ -389,15 +410,37 @@ function BOSForm({ trucks, customers, onSave, onCancel, onCustomerCreated, initi
       <div style={{ fontSize: 10, color: 'var(--gold)', letterSpacing: '0.12em', fontWeight: 700, marginBottom: 10 }}>FINANCIALS</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 12, marginBottom: 12 }}>
         <div><label style={LS}>Sale Price ($) *</label><input style={{ ...IS, minHeight: 44 }} type="number" placeholder="45000" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} /></div>
-        <div><label style={LS}>Tax Rate (%)</label><input style={{ ...IS, minHeight: 44 }} type="number" placeholder="13" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))} /></div>
+        <div>
+          <label style={LS}>Tax Rate (%)</label>
+          <input style={{ ...IS, minHeight: 44, opacity: form.tax_exempt ? 0.45 : 1 }} type="number" placeholder="13"
+            disabled={form.tax_exempt}
+            value={form.tax_exempt ? '0' : form.tax_rate}
+            onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))} />
+        </div>
         <div><label style={LS}>Deposit ($)</label><input style={{ ...IS, minHeight: 44 }} type="number" placeholder="0" value={form.deposit} onChange={e => setForm(f => ({ ...f, deposit: e.target.value }))} /></div>
         <div><label style={LS}>Date of Sale</label><input style={{ ...IS, minHeight: 44 }} type="date" value={form.sale_date} onChange={e => setForm(f => ({ ...f, sale_date: e.target.value }))} /></div>
+      </div>
+      <div style={{ marginBottom: 16 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', userSelect: 'none' }}>
+          <input type="checkbox" checked={form.tax_exempt || false} onChange={e => setForm(f => ({ ...f, tax_exempt: e.target.checked }))}
+            style={{ width: 18, height: 18, accentColor: '#EAB308', cursor: 'pointer' }} />
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>Tax Exempt</span>
+          <span style={{ fontSize: 12, color: 'var(--text4)' }}>(no HST charged — adds exemption notice to invoice)</span>
+        </label>
+        {form.tax_exempt && (
+          <div style={{ marginTop: 10, marginLeft: 28 }}>
+            <label style={LS}>Reason for Exemption <span style={{ color: 'var(--text4)', fontWeight: 400 }}>(printed on agreement)</span></label>
+            <input style={{ ...IS, minHeight: 44 }} placeholder={DEFAULT_EXEMPT_NOTE}
+              value={form.tax_exempt_note}
+              onChange={e => setForm(f => ({ ...f, tax_exempt_note: e.target.value }))} />
+          </div>
+        )}
       </div>
       {price > 0 && (
         <div style={{ background: 'var(--hover)', borderRadius: 10, padding: '14px 16px', marginBottom: 16, display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12 }}>
           {[
             { l: 'PRICE', v: `$${price.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, c: 'var(--text)' },
-            { l: `HST (${taxRate}%)`, v: `$${taxAmount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, c: 'var(--text2)' },
+            { l: form.tax_exempt ? 'HST (EXEMPT)' : `HST (${taxRate}%)`, v: `$${taxAmount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, c: 'var(--text2)' },
             { l: 'TOTAL', v: `$${total.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, c: 'var(--text)' },
             { l: 'BALANCE DUE', v: `$${balanceDue.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, c: 'var(--gold)' },
           ].map(s => (
@@ -524,7 +567,7 @@ function BOSDocument({ bos }: { bos: BOS }) {
           <div style={{ border: '1px solid #ccc', borderRadius: 3, overflow: 'hidden' }}>
             {([
               { l: 'Sale Price', v: `$${bos.price.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, bold: false, bg: '#fff' },
-              { l: `HST (${bos.tax_rate}%)`, v: `$${bos.tax_amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, bold: false, bg: '#fff' },
+              { l: bos.tax_exempt ? 'HST (Exempt)' : `HST (${bos.tax_rate}%)`, v: `$${bos.tax_amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, bold: false, bg: '#fff' },
               { l: 'Total', v: `$${bos.total.toLocaleString('en-CA', { minimumFractionDigits: 2 })} CAD`, bold: true, bg: '#f5f5f5' },
               ...(deposit > 0 ? [{ l: 'Nonrefundable Deposit Paid', v: `− $${deposit.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`, bold: false, bg: '#fff', italic: true, color: '#666' }] : []),
             ] as any[]).map((row: any) => (
@@ -546,6 +589,18 @@ function BOSDocument({ bos }: { bos: BOS }) {
       <div style={{ border: '2px solid #000', textAlign: 'center', fontWeight: 900, fontSize: 15, letterSpacing: '0.08em', textTransform: 'uppercase', padding: 10, marginBottom: 8 }}>
         {(bos as any).sold_with_safety ? 'SOLD WITH SAFETY' : 'Sold As-Is Where-Is — No Guarantee — No Warranty'}
       </div>
+
+      {/* Tax exemption */}
+      {bos.tax_exempt && (
+        <div style={{ border: '2px solid #000', padding: '10px 14px', marginBottom: 8 }}>
+          <div style={{ textAlign: 'center', fontWeight: 900, fontSize: 15, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 6 }}>
+            Tax Exempt Sale — No HST Charged
+          </div>
+          <div style={{ fontSize: 11, lineHeight: 1.5, textAlign: 'center', color: '#222' }}>
+            {exemptStatement(bos)}
+          </div>
+        </div>
+      )}
 
       {validTillStr && (
         <div style={{ border: '1px dashed #666', textAlign: 'center', fontSize: 16, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', padding: 6, marginBottom: 10, color: '#333' }}>
@@ -760,7 +815,7 @@ export default function OfSalePagBille() {
                         <td style={TD}>{bos.truck_year} {bos.truck_make} {bos.truck_model}</td>
                         <td style={{ ...TD, fontFamily: 'monospace', fontSize: 13 }}>{bos.truck_vin || '—'}</td>
                         <td style={TD}>${bos.price.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td>
-                        <td style={TD}>${bos.tax_amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td>
+                        <td style={{ ...TD, color: bos.tax_exempt ? 'var(--text4)' : 'var(--text)' }}>{bos.tax_exempt ? 'Exempt' : `$${bos.tax_amount.toLocaleString('en-CA', { minimumFractionDigits: 2 })}`}</td>
                         <td style={TD}>${bos.total.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td>
                         <td style={{ ...TD, color: dep > 0 ? 'var(--text2)' : 'var(--text4)' }}>{dep > 0 ? `$${dep.toLocaleString('en-CA', { minimumFractionDigits: 2 })}` : '—'}</td>
                         <td style={{ ...TD, color: 'var(--gold)', fontWeight: 700 }}>${bal.toLocaleString('en-CA', { minimumFractionDigits: 2 })}</td>
