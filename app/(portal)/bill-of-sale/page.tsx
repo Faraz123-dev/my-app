@@ -91,43 +91,44 @@ function bosHTML(bos: BOS): string {
   return `<!DOCTYPE html>
 <html>
 <head>
+<meta charset="utf-8" />
 <title>Sales Agreement</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; font-family: 'Times New Roman', Times, serif; font-size: 14px; color: #000; }
-  .page { width: 100%; min-height: 100vh; padding: 36px 54px; display: flex; flex-direction: column; }
-  .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px double #000; padding-bottom: 14px; margin-bottom: 18px; }
-  .header-logo { height: 110px; width: auto; object-fit: contain; }
+  html, body { font-family: 'Times New Roman', Times, serif; font-size: 14px; color: #000; }
+  .page { width: 100%; padding: 28px 48px; display: flex; flex-direction: column; }
+  .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 12px; }
+  .header-logo { height: 90px; width: auto; object-fit: contain; }
   .header-title { font-size: 38px; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1; text-align: right; }
   .header-company { font-size: 15px; font-weight: 700; margin-top: 4px; text-align: right; }
   .header-sub { font-size: 12px; color: #000; margin-top: 2px; text-align: right; }
-  .date-bar { border: 1px solid #000; padding: 8px 16px; font-size: 14px; margin-bottom: 16px; }
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 14px; }
+  .date-bar { border: 1px solid #000; padding: 6px 16px; font-size: 14px; margin-bottom: 12px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 8px; }
   .section-title { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; border-bottom: 2px solid #000; padding-bottom: 3px; margin-bottom: 8px; }
-  .row { display: flex; justify-content: space-between; font-size: 14px; padding: 5px 0; border-bottom: 1px dotted #000; }
+  .row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; border-bottom: 1px dotted #000; }
   .row:last-child { border-bottom: none; }
   .row-lbl { color: #000; }
   .row-val { font-weight: 600; color: #000; }
   .pay-table { width: 100%; border-collapse: collapse; }
-  .pay-table td { padding: 8px 10px; font-size: 14px; border: 1px solid #000; color: #000; font-weight: 600; }
+  .pay-table td { padding: 6px 10px; font-size: 14px; border: 1px solid #000; color: #000; font-weight: 600; }
   .pay-table .lbl { width: 58%; }
   .pay-table .amt { text-align: right; }
   .pay-table .subtotal td { font-weight: 700; border-top: 2px solid #000; }
   .pay-table .deposit-row td { font-style: italic; }
   .pay-table .grand td { border: 2px solid #000; font-weight: 900; font-size: 16px; }
-  .divider { border: none; border-top: 1px solid #000; margin: 12px 0; }
-  .disclaimer-box { border: 2px solid #000; text-align: center; font-weight: 900; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; padding: 12px; margin-bottom: 8px; }
-  .exempt-box { border: 2px solid #000; padding: 10px 14px; margin-bottom: 8px; }
+  .divider { border: none; border-top: 1px solid #000; margin: 8px 0; }
+  .disclaimer-box { border: 2px solid #000; text-align: center; font-weight: 900; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; padding: 8px; margin-bottom: 8px; }
+  .exempt-box { border: 2px solid #000; padding: 8px 14px; margin-bottom: 8px; }
   .exempt-title { text-align: center; font-weight: 900; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
-  .exempt-text { font-size: 12px; line-height: 1.6; text-align: center; }
-  .validity-box { border: 1px dashed #000; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 6px; margin-bottom: 14px; color: #000; }
-  .legal-box { border-left: 3px solid #000; padding: 10px 14px; font-size: 13px; line-height: 1.8; color: #000; margin-bottom: 14px; }
-  .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; padding-top: 14px; border-top: 1px solid #000; margin-top: 40px; }
-  .sig-space { height: 50px; border-bottom: 1.5px solid #000; margin-bottom: 6px; }
+  .exempt-text { font-size: 11px; line-height: 1.45; text-align: center; }
+  .validity-box { border: 1px dashed #000; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 5px; margin-bottom: 8px; color: #000; }
+  .legal-box { border-left: 3px solid #000; padding: 8px 14px; font-size: 12px; line-height: 1.5; color: #000; margin-bottom: 8px; }
+  .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; padding-top: 10px; border-top: 1px solid #000; margin-top: 20px; page-break-inside: avoid; }
+  .sig-space { height: 40px; border-bottom: 1.5px solid #000; margin-bottom: 6px; }
   .sig-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #000; }
   .sig-name { font-size: 13px; color: #000; margin-top: 3px; }
   @media print {
-    .page { padding: 24px 44px; }
+    .page { padding: 20px 40px; }
     @page { size: letter portrait; margin: 0; }
   }
 </style>
@@ -200,7 +201,7 @@ function bosHTML(bos: BOS): string {
   ${validTillStr ? `<div class="validity-box">&#9432;&nbsp; This Sales Agreement is Valid until &nbsp;${validTillStr}&nbsp; (${validDaysLabel} business day${validDaysLabel === 1 ? '' : 's'})</div>` : ''}
 
   <div class="legal-box">
-    I am the legal owner of the above-described vehicle as evidenced by the attached Registration (and where applicable, the title) for the vehicle or equipment. The above-described vehicle/equipment is clear title: there are no liens or encumbrances against this vehicle/equipment. The buyer acknowledges they have inspected the vehicle and agree to purchase it in its current as-is condition with no warranties expressed or implied. All sales are final.<br/><br/>
+    I am the legal owner of the above-described vehicle as evidenced by the attached Registration (and where applicable, the title) for the vehicle or equipment. The above-described vehicle/equipment is clear title: there are no liens or encumbrances against this vehicle/equipment. The buyer acknowledges they have inspected the vehicle and agree to purchase it in its current as-is condition with no warranties expressed or implied. All sales are final.<br/>
     Agreed to this on <strong>${saleDate}</strong>, in the city of Brampton, Ontario.
   </div>
 
@@ -224,7 +225,7 @@ function bosHTML(bos: BOS): string {
 }
 
 function openBOS(bos: BOS) {
-  const blob = new Blob([bosHTML(bos)], { type: 'text/html' })
+  const blob = new Blob([bosHTML(bos)], { type: 'text/html;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
