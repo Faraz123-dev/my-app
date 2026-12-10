@@ -6,8 +6,34 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 )
 
-export async function POST() {
+// Brevo only accepts a verified sender on a domain you own (Gmail/Yahoo/etc. are rejected).
+// Set BREVO_SENDER_EMAIL in Vercel to override without a code change.
+const SENDER_EMAIL = process.env.BREVO_SENDER_EMAIL || 'farazaamir23@gmail.com'
+const LIST_ID = Number(process.env.BREVO_LIST_ID || 3)
+
+function brevoError(step: string, status: number, body: any) {
+  const msg = body?.message || body?.code || `HTTP ${status}`
+  console.error(`[send-alerts] Brevo ${step} failed (${status}):`, JSON.stringify(body))
+  return NextResponse.json(
+    { success: false, error: `Brevo ${step} failed: ${msg}`, details: body },
+    { status: 502 }
+  )
+}
+
+export async function POST(req: Request) {
   try {
+    // Only signed-in portal users can trigger an email blast
+    const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+    if (!token) return NextResponse.json({ success: false, error: 'Not signed in' }, { status: 401 })
+    const { data: authData, error: authErr } = await supabase.auth.getUser(token)
+    if (authErr || !authData?.user) {
+      return NextResponse.json({ success: false, error: 'Session expired — please sign in again' }, { status: 401 })
+    }
+
+    if (!process.env.BREVO_API_KEY) {
+      return NextResponse.json({ success: false, error: 'BREVO_API_KEY is not set on the server' }, { status: 500 })
+    }
+
     const { data: queue, error: qErr } = await supabase
       .from('alert_queue')
       .select('*')
@@ -76,25 +102,35 @@ export async function POST() {
       body: JSON.stringify({
         name: `Truck Alert - ${new Date().toLocaleDateString()}`,
         subject,
-        sender: { name: 'Aamir & Sons Trading', email: 'farazaamir23@gmail.com' },
+        sender: { name: 'Aamir & Sons Trading', email: SENDER_EMAIL },
         type: 'classic',
-        recipients: { listIds: [3] },
+        recipients: { listIds: [LIST_ID] },
         htmlContent,
       }),
     })
 
-    const campaign = await createResponse.json()
-    if (!campaign.id) return NextResponse.json({ success: false, error: 'Campaign creation failed', details: campaign })
+    const campaign = await createResponse.json().catch(() => ({}))
+    if (!createResponse.ok || !campaign.id) {
+      return brevoError('campaign creation', createResponse.status, campaign)
+    }
 
-    await fetch(`https://api.brevo.com/v3/emailCampaigns/${campaign.id}/sendNow`, {
+    const sendResponse = await fetch(`https://api.brevo.com/v3/emailCampaigns/${campaign.id}/sendNow`, {
       method: 'POST',
       headers: {
         'api-key': process.env.BREVO_API_KEY!,
         'Content-Type': 'application/json',
       },
     })
+    if (!sendResponse.ok) {
+      // Keep the queue intact so nothing is lost; the draft campaign stays in Brevo
+      const sendBody = await sendResponse.json().catch(() => ({}))
+      return brevoError('send', sendResponse.status, sendBody)
+    }
 
-    await supabase.from('alert_queue').delete().neq('id', '00000000-0000-0000-0000-000000000000')
+    // Clear only the trucks that were actually in this email (not ones queued mid-send)
+    const sentIds = queue.map((item: any) => item.id)
+    const { error: delErr } = await supabase.from('alert_queue').delete().in('id', sentIds)
+    if (delErr) console.error('[send-alerts] Sent OK but failed to clear queue:', delErr.message)
 
     return NextResponse.json({ success: true, trucksSent: count })
   } catch (error) {
