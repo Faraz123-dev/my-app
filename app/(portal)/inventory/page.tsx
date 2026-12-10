@@ -557,11 +557,23 @@ export default function InventoryPage() {
   async function sendAlerts() {
     if (!confirm(`Send email to all subscribers with ${alertQueue} truck${alertQueue > 1 ? 's' : ''}?`)) return
     setSendingAlerts(true)
-    const res = await fetch('/api/send-alerts', { method: 'POST' })
-    const data = await res.json()
-    if (data.success) { alert(`✅ Email sent with ${data.trucksSent} truck${data.trucksSent > 1 ? 's' : ''}!`); setAlertQueue(0) }
-    else alert('Error: ' + data.error)
-    setSendingAlerts(false)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch('/api/send-alerts', {
+        method: 'POST',
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+      })
+      const data = await res.json().catch(() => ({ success: false, error: `Server returned ${res.status}` }))
+      if (data.success) { alert(`✅ Email sent with ${data.trucksSent} truck${data.trucksSent > 1 ? 's' : ''}!`); setAlertQueue(0) }
+      else {
+        if (data.details) console.error('Brevo response:', data.details)
+        alert('Error: ' + data.error)
+      }
+    } catch (e) {
+      alert('Error: ' + String(e))
+    } finally {
+      setSendingAlerts(false)
+    }
   }
 
 const filtered = trucks
